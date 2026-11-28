@@ -450,6 +450,9 @@ source = { editable = "." }
 kafka = [
     { name = "aiokafka" },
 ]
+redis = [
+    { name = "redis" },
+]
 s3 = [
     { name = "aioboto3" },
 ]
@@ -459,6 +462,7 @@ dev = [
     { name = "aioboto3" },
     { name = "aiokafka" },
     { name = "black" },
+    { name = "redis" },
     { name = "ruff" },
     { name = "ty" },
     { name = "types-aioboto3", extra = ["s3"] },
@@ -468,14 +472,16 @@ dev = [
 requires-dist = [
     { name = "aioboto3", marker = "extra == 's3'", specifier = ">=15.5.0" },
     { name = "aiokafka", marker = "extra == 'kafka'", specifier = ">=0.15.0" },
+    { name = "redis", marker = "extra == 'redis'", specifier = ">=8.2.0" },
 ]
-provides-extras = ["s3", "kafka"]
+provides-extras = ["s3", "kafka", "redis"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "aioboto3", specifier = ">=15.5.0" },
     { name = "aiokafka", specifier = ">=0.15.0" },
     { name = "black", specifier = ">=26.10.1" },
+    { name = "redis", specifier = ">=8.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "ty", specifier = ">=0.0.110" },
     { name = "types-aioboto3", extras = ["s3"], specifier = ">=15.5.0" },
@@ -814,6 +820,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/52/a0/07907b6ff512674d9b201859f7d212298c44933633c946703a20c25e9d81/pytokens-0.4.1-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:967cf6e3fd4adf7de8fc73cd3043754ae79c36475c1c11d514fc72cf5490094a", size = 306698, upload-time = "2026-01-30T01:03:29.653Z" },
     { url = "https://files.pythonhosted.org/packages/39/2a/cbbf9250020a4a8dd53ba83a46c097b69e5eb49dd14e708f496f548c6612/pytokens-0.4.1-cp314-cp314t-win_amd64.whl", hash = "sha256:584c80c24b078eec1e227079d56dc22ff755e0ba8654d8383b2c549107528918", size = 116287, upload-time = "2026-01-30T01:03:30.912Z" },
     { url = "https://files.pythonhosted.org/packages/c6/78/397db326746f0a342855b81216ae1f0a32965deccfd7c830a2dbc66d2483/pytokens-0.4.1-py3-none-any.whl", hash = "sha256:26cef14744a8385f35d0e095dc8b3a7583f6c953c2e3d269c7f82484bf5ad2de", size = 13729, upload-time = "2026-01-30T01:03:45.029Z" },
+]
+
+[[package]]
+name = "redis"
+version = "8.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/8a/408dd829367bb62972bd5d91bd8cc283c24c8344f80a880d4b3901ce43fd/redis-8.2.0.tar.gz", hash = "sha256:58b1493d83ba8f0e3ffe6bd781194ca5c01c91267ae03d29c1087b0b3c7d79c9", size = 5809579, upload-time = "2026-11-23T08:31:56.692Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/8f/98458650cca985032598a59caca0641e7889cf4d536dc12dc032bef7df47/redis-8.2.0-py3-none-any.whl", hash = "sha256:4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7", size = 732892, upload-time = "2026-11-23T08:31:55.011Z" },
 ]
 
 [[package]]
