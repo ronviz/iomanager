@@ -29,6 +29,9 @@ rabbitmq = [
 elastic = [
     "elasticsearch>=9.5.1",
 ]
+schema = [
+    "pydantic>=2.14.4",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.8,<0.12.0"]
@@ -41,6 +44,7 @@ dev = [
     "aiokafka>=0.15.0",
     "black>=26.10.1",
     "elasticsearch>=9.5.1",
+    "pydantic>=2.14.4",
     "redis>=8.2.0",
     "ruff>=0.17.6",
     "ty>=0.0.110",
