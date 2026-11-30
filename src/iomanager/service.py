@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Any
 
 from iomanager.bulker.bulker import Bulker
-from iomanager.input.input_manager import InputManager
+from iomanager.input.input_manager import InputManager, MessageConsumerNotFoundError
 from iomanager.message import Message
 from iomanager.message_processor import ProcessingResult, Processor
 from iomanager.output.output_manager import OutputManager
@@ -65,12 +65,22 @@ class Service:
                 await transaction.rollback()
 
     async def fetcher(self) -> None:
-        message_consumer = await self._input_manager.get_message_consumer(self._source)
         while self._is_running:
-            message, transaction = await message_consumer.get_message()
-            items = await asyncio.to_thread(self._bulker.split, message)
-            for item in items:
-                await self._input_queue.put((item, transaction))
+            try:
+                message_consumer = await self._input_manager.get_message_consumer(self._source)
+            except MessageConsumerNotFoundError:
+                logger.exception(f"Cannot run service. Source {self._source} not found")
+                break
+            while self._is_running:
+                try:
+                    message, transaction = await message_consumer.get_message()
+                    items = await asyncio.to_thread(self._bulker.split, message)
+                    for item in items:
+                        await self._input_queue.put((item, transaction))
+                except Exception:
+                    logger.exception("Could not fetch message")
+                    # If there was an error querying the message, we should break and try to get a new consumer
+                    break
 
     async def processor(self) -> None:
         while self._is_running:
