@@ -62,16 +62,12 @@ class RabbitMQInputManager(InputManager):
             await self._connection.close()
             self._connection = None
 
-    def _require_connection(self) -> AbstractRobustConnection:
-        if self._connection is None or self._connection.is_closed:
-            raise RuntimeError(
-                "RabbitMQInputManager is not connected. Call connect() first."
-            )
-        return self._connection
 
     async def get_message_consumer(self, source: str) -> RabbitMQMessageConsumer:
-        connection = self._require_connection()
-        channel = await connection.channel()
+        # If we got disconnected, reconnect and create a new channel
+        if self._connection is None or self._connection.is_closed:
+            await self.connect()
+        channel = self._connection.channel()
 
         try:
             await channel.set_qos(prefetch_count=self._prefetch_count)

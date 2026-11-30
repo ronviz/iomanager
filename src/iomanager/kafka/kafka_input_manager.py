@@ -43,13 +43,6 @@ class KafkaInputManager(InputManager):
             await self._admin.close()
             self._admin = None
 
-    def _require_admin(self) -> AIOKafkaAdminClient:
-        if self._admin is None:
-            raise RuntimeError(
-                "KafkaInputManager is not connected. Call connect() first."
-            )
-        return self._admin
-
     @staticmethod
     def _build_queue_group_id(topic_name: str) -> str:
         return f"{topic_name}-queue-group"
@@ -57,20 +50,21 @@ class KafkaInputManager(InputManager):
     async def get_message_consumer(
         self, source: str
     ) -> KafkaQueueMessageConsumer | KafkaTopicMessageConsumer:
-        admin = self._require_admin()
+        if self._admin is None:
+            await self.connect()
 
         if self._check_topic_exists:
-            await self._ensure_topic_exists(admin, source)
+            await self._ensure_topic_exists(self._admin, source)
 
-        if await self._is_queue(admin, source):
+        if await self._is_queue(self._admin, source):
             return await self._create_queue_consumer(source)
         return await self._create_topic_consumer(source)
 
     async def _ensure_topic_exists(
-        self, admin: AIOKafkaAdminClient, topic_name: str
+        self, topic_name: str
     ) -> None:
         try:
-            metadata = await admin.describe_topics([topic_name])
+            metadata = await self._admin.describe_topics([topic_name])
         except UnknownTopicOrPartitionError as exc:
             raise MessageConsumerNotFoundError(
                 f"Kafka destination '{topic_name}' does not exist."
@@ -81,22 +75,22 @@ class KafkaInputManager(InputManager):
                 f"Kafka destination '{topic_name}' does not exist."
             )
 
-    async def _is_queue(self, admin: AIOKafkaAdminClient, topic_name: str) -> bool:
+    async def _is_queue(self, topic_name: str) -> bool:
         target_group = self._build_queue_group_id(topic_name)
 
         try:
-            responses = await admin.describe_consumer_groups([target_group])
+            responses = await self._admin.describe_consumer_groups([target_group])
             for response in responses:
                 for group_entry in getattr(response, "groups", ()):
                     error_code, _, state, *_ = group_entry
                     if error_code == 0 and state != "Dead":
                         return True
 
-            all_groups = await admin.list_consumer_groups()
+            all_groups = await self._admin.list_consumer_groups()
             for existing_group_id, protocol_type in all_groups:
                 if protocol_type not in ("consumer", ""):
                     continue
-                offsets = await admin.list_consumer_group_offsets(existing_group_id)
+                offsets = await self._admin.list_consumer_group_offsets(existing_group_id)
                 if any(tp.topic == topic_name for tp in offsets):
                     return True
         except KafkaError:
