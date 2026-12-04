@@ -1,9 +1,9 @@
-from io import BytesIO
 from typing import Any, override
 
 from iomanager.message import Message
 from iomanager.message_processor import ProcessingResult, Processor
 from iomanager.schematics.schematic_processor import SchematicProcessor
+from iomanager.schematics.schematic_serializer import SchematicSerializer
 
 
 class SchematicProcessorAdapter(Processor):
@@ -11,22 +11,21 @@ class SchematicProcessorAdapter(Processor):
         self._schematic_processor = schematic_processor
 
     @override
-    def process_message(self, message: Message) -> list[ProcessingResult]:
+    async def process_message(self, message: Message) -> list[ProcessingResult]:
         message.data.seek(0)
-        validated_input = self._schematic_processor.input_schema.model_validate_json(
-            message.data.read()
+        validated_input = SchematicSerializer.message_to_schema(
+            message, self._schematic_processor.input_schema
         )
 
-        schematic_results = self._schematic_processor.process_schema(validated_input)
-
+        schematic_results = await self._schematic_processor.process_schema(
+            validated_input
+        )
+        for result in schematic_results:
+            final_message = SchematicSerializer.schema_to_message(result.schema)
+            final_message.transaction = message.transaction
         return [
             ProcessingResult(
-                message=Message(
-                    data=BytesIO(result.schema.model_dump_json().encode("utf-8")),
-                    metadata=getattr(result.schema, "metadata", {}),
-                    transaction=message.transaction,
-                ),
+                message=final_message,
                 destination=result.destination,
             )
-            for result in schematic_results
         ]

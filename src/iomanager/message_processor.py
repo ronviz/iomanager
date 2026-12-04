@@ -12,5 +12,5 @@ class ProcessingResult:
 
 class Processor(ABC):
     @abstractmethod
-    def process_message(self, message: Message) -> list[ProcessingResult]:
+    async def process_message(self, message: Message) -> list[ProcessingResult]:
         pass

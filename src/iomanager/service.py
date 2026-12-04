@@ -94,9 +94,7 @@ class Service:
             message = await self._input_queue.get()
             message.data.seek(0)
             try:
-                result = await asyncio.to_thread(
-                    self._message_processor.process_message, message
-                )
+                result = await self._message_processor.process_message(message)
                 await self._output_queue.put(result)
             except Exception:
                 await message.transaction.rollback()
