@@ -5,7 +5,7 @@ import logging
 from iomanager.input.posion.poison_handler import PoisonHandler
 from iomanager.input.posion.retry_tracker import RetryTracker
 from iomanager.message import Message
-from iomanager.transaction import Transaction
+from iomanager.transaction.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -13,14 +13,12 @@ logger = logging.getLogger(__name__)
 class PoisonHandlingTransaction(Transaction):
     def __init__(
         self,
-        transaction: Transaction,
         message: Message,
         retry_tracker: RetryTracker,
         poison_handler: PoisonHandler,
         attempts: int,
         max_retries: int = 3,
     ) -> None:
-        self._transaction = transaction
         self._message = message
         self._retry_tracker = retry_tracker
         self._poison_handler = poison_handler
@@ -31,7 +29,6 @@ class PoisonHandlingTransaction(Transaction):
     @classmethod
     async def create(
         cls,
-        transaction: Transaction,
         message: Message,
         retry_tracker: RetryTracker,
         poison_handler: PoisonHandler,
@@ -46,7 +43,6 @@ class PoisonHandlingTransaction(Transaction):
             attempts = 1
 
         return cls(
-            transaction=transaction,
             message=message,
             retry_tracker=retry_tracker,
             poison_handler=poison_handler,
@@ -65,22 +61,22 @@ class PoisonHandlingTransaction(Transaction):
         self._completed = True
 
         try:
-            await self._poison_handler.handle(self._message, self._transaction)
-            await self._transaction.commit()
+            await self._poison_handler.handle(self._message)
+            await self._message.transaction.commit()
             await self._retry_tracker.clear(self._message)
         except Exception:
             logger.exception(
                 "PoisonHandler failed after %d attempts; rolling back to prevent data loss",
                 self._attempts,
             )
-            await self._transaction.rollback()
+            await self._message.transaction.rollback()
 
     async def commit(self) -> None:
         if self._completed:
             return
         self._completed = True
 
-        await self._transaction.commit()
+        await self._message.transaction.commit()
         try:
             await self._retry_tracker.clear(self._message)
         except Exception:
@@ -95,4 +91,4 @@ class PoisonHandlingTransaction(Transaction):
             return
 
         self._completed = True
-        await self._transaction.rollback()
+        await self._message.transaction.rollback()

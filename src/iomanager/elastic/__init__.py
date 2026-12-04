@@ -1,3 +1,3 @@
-from .elastic_output_manager import ElasticOutputManager
+from .elastic_output_manager import ElasticsearchOutputManager
 
-__all__ = ["ElasticOutputManager"]
+__all__ = ["ElasticsearchOutputManager"]

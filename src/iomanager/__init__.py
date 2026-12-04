@@ -1,5 +1,5 @@
-from .service import Service
 from .message import Message
 from .message_processor import Processor
+from .service import Service
 
-__all__ = ["Service", "Message", "Processor"]
+__all__ = ["Message", "Processor", "Service"]

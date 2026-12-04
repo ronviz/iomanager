@@ -9,6 +9,8 @@ from iomanager.iomanager import IOManager
 from iomanager.message import Message
 from iomanager.serializer.json_serializer import JsonSerializer
 from iomanager.store.message_store_manager import MessageStoreManager
+from iomanager.store.transaction_message_store import TransactionHandlingMessageStore
+from iomanager.transaction import TransactionStack
 from iomanager.transformer.transformer import MessageTransformer
 
 logger = logging.getLogger(__name__)
@@ -77,19 +79,24 @@ class MessageStoreTransformer(MessageTransformer, IOManager):
 
     @override
     async def transform_output(self, message: Message) -> None:
+        final_transaction = TransactionStack()
+        final_transaction.push(message.transaction)
+        message_to_store = Message(
+            data=message.data,
+            metadata=message.metadata.copy(),
+            transaction=message.transaction,
+        )
+        if not self._should_store_headers:
+            message_to_store.metadata = {}
         try:
-            message_to_store = Message(
-                data=message.data,
-                metadata=message.metadata.copy(),
-            )
-            if not self._should_store_headers:
-                message_to_store.metadata = {}
-
             message_store = await self._message_store_manager.get_message_store(
                 self._output_message_store_name
             )
+            if not isinstance(message_store, TransactionHandlingMessageStore):
+                message_store = TransactionHandlingMessageStore(message_store)
             key = self._hasher.hash_message(message_to_store)
             await message_store.put_message(key, message_to_store)
+            final_transaction.push(message_to_store.transaction)
         except Exception:
             if self._graceful_failure:
                 logger.exception(
@@ -102,5 +109,4 @@ class MessageStoreTransformer(MessageTransformer, IOManager):
             message.data = BytesIO(
                 self._encode_key(key, self._output_message_store_name)
             )
-            if self._should_store_headers:
-                message.metadata = {}
+            message.transaction = final_transaction

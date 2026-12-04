@@ -1,8 +1,8 @@
 from iomanager.input.input_manager import InputManager
+from iomanager.input.posion.poison_handler import PoisonHandler
 from iomanager.input.posion.poisong_handling_message_consumer import (
     PoisonHandlingMessageConsumer,
 )
-from iomanager.input.posion.poison_handler import PoisonHandler
 from iomanager.input.posion.retry_tracker import RetryTracker
 from iomanager.iomanager import IOManager
 

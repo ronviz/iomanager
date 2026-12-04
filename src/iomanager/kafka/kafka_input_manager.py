@@ -52,7 +52,8 @@ class KafkaInputManager(InputManager):
     ) -> KafkaQueueMessageConsumer | KafkaTopicMessageConsumer:
         if self._admin is None:
             await self.connect()
-
+        if self._admin is None:
+            raise RuntimeError("Failed to reconnect to Kafka")
         if self._check_topic_exists:
             await self._ensure_topic_exists(self._admin, source)
 
@@ -61,10 +62,10 @@ class KafkaInputManager(InputManager):
         return await self._create_topic_consumer(source)
 
     async def _ensure_topic_exists(
-        self, topic_name: str
+        self, admin: AIOKafkaAdminClient, topic_name: str
     ) -> None:
         try:
-            metadata = await self._admin.describe_topics([topic_name])
+            metadata = await admin.describe_topics([topic_name])
         except UnknownTopicOrPartitionError as exc:
             raise MessageConsumerNotFoundError(
                 f"Kafka destination '{topic_name}' does not exist."
@@ -75,22 +76,22 @@ class KafkaInputManager(InputManager):
                 f"Kafka destination '{topic_name}' does not exist."
             )
 
-    async def _is_queue(self, topic_name: str) -> bool:
+    async def _is_queue(self, admin: AIOKafkaAdminClient, topic_name: str) -> bool:
         target_group = self._build_queue_group_id(topic_name)
 
         try:
-            responses = await self._admin.describe_consumer_groups([target_group])
+            responses = await admin.describe_consumer_groups([target_group])
             for response in responses:
                 for group_entry in getattr(response, "groups", ()):
                     error_code, _, state, *_ = group_entry
                     if error_code == 0 and state != "Dead":
                         return True
 
-            all_groups = await self._admin.list_consumer_groups()
+            all_groups = await admin.list_consumer_groups()
             for existing_group_id, protocol_type in all_groups:
                 if protocol_type not in ("consumer", ""):
                     continue
-                offsets = await self._admin.list_consumer_group_offsets(existing_group_id)
+                offsets = await admin.list_consumer_group_offsets(existing_group_id)
                 if any(tp.topic == topic_name for tp in offsets):
                     return True
         except KafkaError:

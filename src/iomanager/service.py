@@ -2,6 +2,7 @@ import asyncio
 import logging
 import signal
 from collections import defaultdict
+from itertools import chain
 from typing import Any
 
 from iomanager.bulker.bulker import Bulker
@@ -9,7 +10,6 @@ from iomanager.input.input_manager import InputManager, MessageConsumerNotFoundE
 from iomanager.message import Message
 from iomanager.message_processor import ProcessingResult, Processor
 from iomanager.output.output_manager import OutputManager
-from iomanager.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -33,23 +33,17 @@ class Service:
         self._batch_size = batch_size
         self._batch_timeout = batch_timeout
 
-        self._input_queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=100)
-        self._output_queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=batch_size * 2)
+        self._input_queue: asyncio.Queue[Message] = asyncio.Queue(maxsize=100)
+        self._output_queue: asyncio.Queue[list[ProcessingResult]] = asyncio.Queue(
+            maxsize=batch_size * 2
+        )
 
         self._is_running = False
 
-    async def send_batch(
-        self, batch: list[tuple[list[ProcessingResult], Transaction]]
-    ) -> None:
+    async def send_batch(self, batch: list[ProcessingResult]) -> None:
         destination_to_messages: dict[str, list[Message]] = defaultdict(list)
-        transactions: list[Transaction] = []
-        for result_list, transaction in batch:
-            for result in result_list:
-                destination_to_messages[result.destination].append(
-                    Message(result.data, metadata={})
-                )
-                transactions.append(transaction)
-
+        for result in batch:
+            destination_to_messages[result.destination].append(result.message)
         try:
             for destination, messages in destination_to_messages.items():
                 message_block = self._bulker.pack(messages)
@@ -57,26 +51,39 @@ class Service:
                     destination
                 )
                 await message_publisher.send_message(message_block)
-                for transaction in transactions:
-                    await transaction.commit()
+
+                commit_tasks = (message.transaction.commit() for message in messages)
+                results = await asyncio.gather(*commit_tasks, return_exceptions=True)
+                for res in results:
+                    if isinstance(res, Exception):
+                        logger.exception("Error occurred while committing transaction")
         except Exception:
             logger.exception("Could not send batch")
-            for transaction in transactions:
-                await transaction.rollback()
+            rollback_tasks = (
+                message.transaction.rollback()
+                for messages in destination_to_messages.values()
+                for message in messages
+            )
+            results = await asyncio.gather(*rollback_tasks, return_exceptions=True)
+            for res in results:
+                if isinstance(res, Exception):
+                    logger.exception("Error occurred while rolling back transaction")
 
     async def fetcher(self) -> None:
         while self._is_running:
             try:
-                message_consumer = await self._input_manager.get_message_consumer(self._source)
+                message_consumer = await self._input_manager.get_message_consumer(
+                    self._source
+                )
             except MessageConsumerNotFoundError:
                 logger.exception(f"Cannot run service. Source {self._source} not found")
-                break
+                raise
             while self._is_running:
                 try:
-                    message, transaction = await message_consumer.get_message()
+                    message = await message_consumer.get_message()
                     items = await asyncio.to_thread(self._bulker.split, message)
                     for item in items:
-                        await self._input_queue.put((item, transaction))
+                        await self._input_queue.put(item)
                 except Exception:
                     logger.exception("Could not fetch message")
                     # If there was an error querying the message, we should break and try to get a new consumer
@@ -84,15 +91,15 @@ class Service:
 
     async def processor(self) -> None:
         while self._is_running:
-            message, transaction = await self._input_queue.get()
+            message = await self._input_queue.get()
             message.data.seek(0)
             try:
                 result = await asyncio.to_thread(
-                    self._message_processor.process_message, message.data.read()
+                    self._message_processor.process_message, message
                 )
-                await self._output_queue.put((result, transaction))
+                await self._output_queue.put(result)
             except Exception:
-                await transaction.rollback()
+                await message.transaction.rollback()
                 logger.exception("Could not process message")
             finally:
                 self._input_queue.task_done()
@@ -113,7 +120,7 @@ class Service:
                     except TimeoutError:
                         break
 
-                await self.send_batch(batch)
+                await self.send_batch(list(chain.from_iterable(batch)))
             finally:
                 for _ in batch:
                     self._output_queue.task_done()

@@ -9,6 +9,8 @@ from iomanager.message import Message
 class TarBulker(Bulker):
     @override
     def pack(self, messages: list[Message]) -> Message:
+        if not messages:
+            raise PackingError("Cannot pack empty list of messages")
         try:
             buffer = BytesIO()
             with tarfile.open(
@@ -23,8 +25,7 @@ class TarBulker(Bulker):
 
                     tar.addfile(tarinfo=info, fileobj=message.data)
             return Message(
-                data=buffer,
-                metadata={},
+                data=buffer, metadata={}, transaction=messages[0].transaction
             )
         except Exception as e:
             raise PackingError("Could not pack message as into tar") from e
@@ -45,6 +46,7 @@ class TarBulker(Bulker):
                             Message(
                                 data=BytesIO(extracted.read()),
                                 metadata=dict(member.pax_headers),
+                                transaction=message.transaction,
                             )
                         )
 

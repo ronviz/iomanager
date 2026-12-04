@@ -18,5 +18,5 @@ class MessageStore(ABC):
         pass
 
     @abstractmethod
-    async def delete_message(self, key: str) -> None:
+    async def delete_message(self, key: str) -> Message:
         pass

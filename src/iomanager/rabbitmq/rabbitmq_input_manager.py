@@ -62,11 +62,12 @@ class RabbitMQInputManager(InputManager):
             await self._connection.close()
             self._connection = None
 
-
     async def get_message_consumer(self, source: str) -> RabbitMQMessageConsumer:
         # If we got disconnected, reconnect and create a new channel
         if self._connection is None or self._connection.is_closed:
             await self.connect()
+        if self._connection is None:
+            raise RuntimeError("Failed to reconnect to RabbitMQ")
         channel = self._connection.channel()
 
         try:

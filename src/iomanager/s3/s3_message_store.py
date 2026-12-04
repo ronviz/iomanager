@@ -7,6 +7,7 @@ from botocore.exceptions import ClientError
 
 from iomanager.message import Message
 from iomanager.store.message_store import MessageNotFoundError, MessageStore
+from iomanager.transaction.noop_transaction import NoopTransaction
 
 if TYPE_CHECKING:
     from types_aiobotocore_s3 import S3Client
@@ -36,6 +37,7 @@ class S3MessageStore(MessageStore):
         return Message(
             data=BytesIO(raw_data),
             metadata=response.get("Metadata", {}),
+            transaction=NoopTransaction(),
         )
 
     async def put_message(self, key: str, message: Message) -> None:
@@ -47,23 +49,13 @@ class S3MessageStore(MessageStore):
             Metadata=message.metadata,
         )
 
-    async def delete_message(self, key: str) -> None:
-        try:
-            await self._client.head_object(
-                Bucket=self._bucket_name,
-                Key=key,
-            )
-        except ClientError as exc:
-            if self._is_not_found(exc):
-                raise MessageNotFoundError(
-                    f"Message '{key}' not found in bucket '{self._bucket_name}'."
-                ) from exc
-            raise
-
+    async def delete_message(self, key: str) -> Message:
+        message = await self.get_message(key)
         await self._client.delete_object(
             Bucket=self._bucket_name,
             Key=key,
         )
+        return message
 
     @staticmethod
     def _is_not_found(exc: ClientError) -> bool:
