@@ -18,14 +18,17 @@ class SchematicProcessorAdapter(Processor):
         )
 
         schematic_results = await self._schematic_processor.process_schema(
-            validated_input
+            validated_input, message.transaction
         )
+
+        final_results: list[ProcessingResult] = []
         for result in schematic_results:
             final_message = SchematicSerializer.schema_to_message(result.schema)
-            final_message.transaction = message.transaction
-        return [
-            ProcessingResult(
-                message=final_message,
-                destination=result.destination,
+            final_message.transaction = result.transaction
+            final_results.append(
+                ProcessingResult(
+                    message=final_message,
+                    destination=result.destination,
+                )
             )
-        ]
+        return final_results

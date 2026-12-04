@@ -6,6 +6,8 @@ from typing import Any, ClassVar, get_args
 
 from pydantic import BaseModel
 
+from iomanager.transaction.transaction import Transaction
+
 
 @dataclass
 class SchematicResult:
@@ -15,6 +17,7 @@ class SchematicResult:
 
     schema: BaseModel
     destination: str
+    transaction: Transaction
 
 
 class SchematicProcessor[T: BaseModel](ABC):
@@ -40,5 +43,7 @@ class SchematicProcessor[T: BaseModel](ABC):
             )
 
     @abstractmethod
-    async def process_schema(self, schema: T) -> list[SchematicResult]:
+    async def process_schema(
+        self, schema: T, transaction: Transaction
+    ) -> list[SchematicResult]:
         pass
