@@ -1,3 +1,3 @@
-from .base_exception import BaseException
+from .base_exception import IOManagerException
 
-__all__ = ["BaseException"]
+__all__ = ["IOManagerException"]

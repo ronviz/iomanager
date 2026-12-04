@@ -1,15 +1,16 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from io import BytesIO
+
+from iomanager.message import Message
 
 
 @dataclass
 class ProcessingResult:
-    data: BytesIO
+    message: Message
     destination: str
 
 
 class Processor(ABC):
     @abstractmethod
-    def process_message(self, data: BytesIO) -> list[ProcessingResult]:
+    def process_message(self, message: Message) -> list[ProcessingResult]:
         pass

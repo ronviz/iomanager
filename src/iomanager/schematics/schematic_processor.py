@@ -9,11 +9,20 @@ from pydantic import BaseModel
 
 @dataclass
 class SchematicResult:
+    """
+    Represents the result of processing a schema, including the processed schema and the destination for the output.
+    """
+
     schema: BaseModel
     destination: str
 
 
 class SchematicProcessor[T: BaseModel](ABC):
+    """
+    Allows processing of messages using pydantic schemas. The input schema is specified as a type parameter, and the output schema is returned as a SchematicResult.
+    If you want to add metadata to the output message, you can do so by adding it to the `metadata` field on your schema
+    """
+
     input_schema: ClassVar[type[BaseModel]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:

@@ -40,7 +40,7 @@ class RabbitMQMessageConsumer(MessageConsumer):
             self._iterator = None
 
     @staticmethod
-    def _decode(incoming: AbstractIncomingMessage) -> Message:
+    def _decode(incoming: AbstractIncomingMessage) -> tuple[BytesIO, dict[str, str]]:
         metadata: dict[str, str] = {
             str(key): str(val) if val is not None else ""
             for key, val in (incoming.headers or {}).items()
@@ -52,11 +52,11 @@ class RabbitMQMessageConsumer(MessageConsumer):
         except ValueError:
             metadata[RETRY_COUNT_HEADER] = "0"
 
-        return Message(data=BytesIO(incoming.body), metadata=metadata)
+        return BytesIO(incoming.body), metadata
 
-    async def get_message(self) -> tuple[Message, RabbitMQInputTransaction]:
+    async def get_message(self) -> Message:
         iterator = await self._get_iterator()
         incoming = await iterator.__anext__()
-        message = self._decode(incoming)
+        data, metadata = self._decode(incoming)
         transaction = RabbitMQInputTransaction(incoming=incoming)
-        return message, transaction
+        return Message(data=data, metadata=metadata, transaction=transaction)

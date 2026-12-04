@@ -8,7 +8,6 @@ from iomanager.iomanager import IOManager
 from iomanager.message import Message
 from iomanager.store.message_store import MessageStore
 from iomanager.store.message_store_manager import MessageStoreManager
-from iomanager.transaction import Transaction
 
 
 class MessageStorePoisonHandler(PoisonHandler, IOManager):
@@ -31,7 +30,7 @@ class MessageStorePoisonHandler(PoisonHandler, IOManager):
         await self._store_manager.close()
 
     @override
-    async def handle(self, message: Message, transaction: Transaction) -> None:
+    async def handle(self, message: Message) -> None:
         if self._store is None:
             raise RuntimeError("Message store is not connected")
         await self._store.put_message(uuid4().hex, message)

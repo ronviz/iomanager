@@ -6,8 +6,6 @@ from typing import Any
 
 from aiokafka.structs import ConsumerRecord
 
-from iomanager.message import Message
-
 logger = logging.getLogger(__name__)
 
 
@@ -15,7 +13,9 @@ RETRY_COUNT_HEADER = "x-retry-count"
 
 
 class KafkaMessageDecoder:
-    def decode(self, record: ConsumerRecord[Any, Any]) -> Message:
+    def decode(
+        self, record: ConsumerRecord[Any, Any]
+    ) -> tuple[BytesIO, dict[str, str]]:
         raw_bytes = record.value if isinstance(record.value, bytes) else b""
         metadata = {
             key: val.decode("utf-8") if val is not None else ""
@@ -30,4 +30,4 @@ class KafkaMessageDecoder:
             logger.warning(
                 "Could not read retry count. Make sure to use Kafka 4.x or higher to be able to Use KafkaRetryTracker"
             )
-        return Message(data=BytesIO(raw_bytes), metadata=metadata)
+        return BytesIO(raw_bytes), metadata

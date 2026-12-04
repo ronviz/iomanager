@@ -9,6 +9,7 @@ from iomanager.serializer.serializer import (
     SerializationError,
     Serializer,
 )
+from iomanager.transaction.noop_transaction import NoopTransaction
 
 ENCODING = "utf-8"
 DATA_KEY = "data"
@@ -52,6 +53,7 @@ class JsonSerializer(Serializer):
             return Message(
                 data=BytesIO(raw_payload),
                 metadata=metadata,
+                transaction=NoopTransaction(),
             )
         except Exception as e:
             raise DeserializationError("Could not desrialize json") from e

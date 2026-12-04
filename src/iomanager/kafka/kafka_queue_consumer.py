@@ -17,13 +17,13 @@ class KafkaQueueMessageConsumer(MessageConsumer):
         self._consumer = consumer
         self._decoder = decoder or KafkaMessageDecoder()
 
-    async def get_message(self) -> tuple[Message, KafkaQueueInputTransaction]:
+    async def get_message(self) -> Message:
         record = await self._consumer.getone()
-        message = self._decoder.decode(record)
+        data, metadata = self._decoder.decode(record)
         transaction = KafkaQueueInputTransaction(
             consumer=self._consumer,
             topic=record.topic,
             partition=record.partition,
             offset=record.offset,
         )
-        return message, transaction
+        return Message(data=data, metadata=metadata, transaction=transaction)

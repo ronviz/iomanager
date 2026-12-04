@@ -5,7 +5,6 @@ from iomanager.iomanager import IOManager
 from iomanager.message import Message
 from iomanager.output.message_publisher import MessagePublisher
 from iomanager.output.output_manager import OutputManager
-from iomanager.transaction import Transaction
 
 
 class OutputManagerPoisonHandler(PoisonHandler, IOManager):
@@ -23,7 +22,7 @@ class OutputManagerPoisonHandler(PoisonHandler, IOManager):
         await self._output_manager.close()
 
     @override
-    async def handle(self, message: Message, transaction: Transaction) -> None:
+    async def handle(self, message: Message) -> None:
         if self._publisher is None:
             self._publisher = await self._output_manager.get_message_publisher(
                 self._dlq_name
