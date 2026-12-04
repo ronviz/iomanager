@@ -40,5 +40,5 @@ class SchematicProcessor[T: BaseModel](ABC):
             )
 
     @abstractmethod
-    def process_schema(self, schema: T) -> list[SchematicResult]:
+    async def process_schema(self, schema: T) -> list[SchematicResult]:
         pass
