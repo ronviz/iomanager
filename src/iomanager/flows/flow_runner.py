@@ -2,9 +2,20 @@ import logging
 from typing import override
 
 from iomanager.flows.extended_parsers.extended_parser import ExtendedParser
+from iomanager.flows.extended_parsers.uniparser import (
+    UniparerRunner,
+    UniparserBase,
+    UniparserRunner,
+)
 from iomanager.flows.flow import Flow
 from iomanager.flows.product import Product
+from iomanager.hasher.sha_256_hasher import Sha256Hasher
+from iomanager.iomanager import IOManager
+from iomanager.lock.lock_factory import LockFactory
+from iomanager.redis import RedisMessageStoreManager
 from iomanager.schematics.schematic_processor import SchematicProcessor, SchematicResult
+from iomanager.serializer.json_serializer import JsonSerializer
+from iomanager.store.message_store_manager import MessageStoreManager
 from iomanager.transaction.transaction import Transaction
 
 logger = logging.getLogger(__name__)
@@ -19,13 +30,59 @@ class BadProduct(Product):
 
 
 class FlowRunner(SchematicProcessor[Product]):
-    def __init__(self, flow: Flow, extended_parsers: dict[type, ExtendedParser]):
-        """
-        Runs a flow
-        :param extended_parsers: maps betweena speciall parser base and it's runner
-        """
+    def __init__(
+        self,
+        flow: Flow,
+        uniparser_metadata_message_store_manager: MessageStoreManager,
+        uniparser_metadata_message_store_name: str,
+        uniparser_segments_message_store_manager: MessageStoreManager,
+        uniparser_segments_message_store_name: str,
+        uniparser_lock_factory: LockFactory,
+        stateful_parser_message_store_manager: MessageStoreManager,
+        stateful_parser_message_store_name: str,
+    ):
         self.flow = flow
-        self._extended_parsers = extended_parsers
+        self._uniparser_metadata_message_store_manager = (
+            uniparser_metadata_message_store_manager
+        )
+        self._uniparser_metadata_message_store_name = (
+            uniparser_metadata_message_store_name
+        )
+        self._uniparser_segments_message_store_manager = (
+            uniparser_segments_message_store_manager
+        )
+        self._uniparser_segments_message_store_name = (
+            uniparser_segments_message_store_name
+        )
+        self._uniparser_lock_factory = uniparser_lock_factory
+        self._stateful_parser_message_store_manager = (
+            stateful_parser_message_store_manager
+        )
+        self._stateful_parser_message_store_name = stateful_parser_message_store_name
+        # maps betweena speciall parser base and it's runner
+        self._extended_parsers = {}
+
+    @override
+    async def start(self) -> None:
+        await self._uniparser_metadata_message_store_manager.connect()
+        await self._uniparser_segments_message_store_manager.connect()
+        await self._stateful_parser_message_store_manager.connect()
+
+        if isinstance(self._uniparser_lock_factory, IOManager):
+            self._uniparser_lock_factory.connect()
+
+        self._extended_parsers = {
+            UniparserBase: UniparserRunner(
+                lock_factory=self._uniparser_lock_factory,
+                segments_message_store=self._uniparser_segments_message_store_manager.get_message_store(
+                    self._uniparser_segments_message_store_name
+                ),
+                metadata_message_store=self._uniparser_metadata_message_store_manager.get_message_store(
+                    self._uniparser_metadata_message_store_name
+                ),
+                hasher=Sha256Hasher(serializer=JsonSerializer()),
+            )
+        }
 
     @override
     async def process_schema(

@@ -35,7 +35,7 @@ class UniparserBase(Parser):
         raise RuntimeError("This should not be called")
 
 
-class UniparerRunner(ExtendedParser[UniparserBase]):
+class UniparserRunner(ExtendedParser[UniparserBase]):
     def __init__(
         self,
         lock_factory: LockFactory,
