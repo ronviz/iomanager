@@ -32,3 +32,11 @@ class SchematicProcessorAdapter(Processor):
                 )
             )
         return final_results
+
+    @override
+    async def start(self) -> None:
+        await self._schematic_processor.start()
+
+    @override
+    async def stop(self) -> None:
+        await self._schematic_processor.stop()
