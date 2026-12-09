@@ -47,3 +47,15 @@ class SchematicProcessor[T: BaseModel](ABC):
         self, schema: T, transaction: Transaction
     ) -> list[SchematicResult]:
         pass
+
+    @abstractmethod
+    async def start(self) -> None:
+        """
+        Gets called on starting the service. Open all I/O connections here
+        """
+
+    @abstractmethod
+    async def stop(self) -> None:
+        """
+        Gets called when service is stopped. Close all I/O connections here
+        """
